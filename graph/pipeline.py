@@ -1,9 +1,8 @@
 """
-FinSight AI — LangGraph Pipeline
+FinSight AI — LangGraph Pipeline (Nebius / OpenAI-compatible version)
 Orchestrates Research Agent -> Risk Agent -> Synthesis using shared FinState.
-Week 2: Gemini (google-genai) backbone; agents call real financial tools via
-manual function calling. MCP server (mcp_server/server.py) exposes the same
-tools over MCP for any external MCP client.
+LLM backbone: Nebius Token Factory via the openai SDK; agents call real
+financial tools via manual function calling.
 """
 
 import json
@@ -11,7 +10,7 @@ import os
 import time
 from datetime import date
 
-from google import genai
+from openai import OpenAI
 from langgraph.graph import StateGraph, END
 
 from graph.state import FinState
@@ -19,37 +18,35 @@ from agents.research_agent import run_research_agent
 from agents.risk_agent import run_risk_agent
 
 
-client = genai.Client(vertexai=True, project="project-13b1a293-3e33-4184-8d9", location="us-central1")
-MODEL = "gemini-2.5-flash"
+client = OpenAI(
+    api_key=os.environ.get("NEBIUS_API_KEY", ""),
+    base_url=os.environ.get("NEBIUS_BASE_URL", "https://api.studio.nebius.ai/v1"),
+)
+MODEL = os.environ.get("NEBIUS_MODEL", "openai/gpt-oss-120b")
 
 
 def extract_symbol(state: FinState) -> dict:
-    """Extract the stock ticker from the query if not explicitly provided."""
     if state.get("symbol"):
-        # Return the symbol explicitly (delta only) so the channel is set.
         return {"symbol": state["symbol"]}
-
-    response = client.models.generate_content(
+    response = client.chat.completions.create(
         model=MODEL,
-        contents=(
+        messages=[{"role": "user", "content": (
             "Extract the stock ticker symbol from this query. Return ONLY the "
             f"ticker, nothing else.\n\nQuery: {state['query']}"
-        ),
+        )}],
     )
-    extracted = "".join(c for c in (response.text or "").strip().upper() if c.isalpha())
+    text = response.choices[0].message.content or ""
+    extracted = "".join(c for c in text.strip().upper() if c.isalpha())
     return {"symbol": extracted or "SPY"}
 
 
 def synthesize(state: FinState) -> dict:
-    """Combine research + risk outputs into a final investment brief."""
     research = state.get("research_summary", "No research data available.")
     risk = state.get("risk_assessment", "No risk data available.")
     risk_metrics = state.get("risk_metrics", {})
     market_data = state.get("market_data", {}) or {}
     symbol = state["symbol"]
-
-    prompt = f"""You are the Synthesis Agent. Today's date is {date.today().isoformat()}. Use this exact date if you reference the analysis date; do not invent one. Combine the research and risk analyses
-below into a final investment brief for {symbol}.
+    prompt = f"""You are the Synthesis Agent. Today's date is {date.today().isoformat()}. Combine the research and risk analyses below into a final investment brief for {symbol}.
 
 ## Research Agent Output
 {research}
@@ -75,17 +72,17 @@ Write a unified investment brief with:
 5. Position Sizing Guidance (based on risk score)
 
 Be direct and actionable. Target 300-400 words."""
-
-    response = client.models.generate_content(model=MODEL, contents=prompt)
-    final_text = response.text or ""
-
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages=[{"role": "user", "content": prompt}],
+    )
+    final_text = response.choices[0].message.content or ""
     confidence = "Medium"
     lt = final_text.lower()
     if "high confidence" in lt or "strong buy" in lt:
         confidence = "High"
     elif "low confidence" in lt or "insufficient" in lt:
         confidence = "Low"
-
     return {"final_answer": final_text, "confidence": confidence}
 
 
@@ -95,7 +92,6 @@ def build_pipeline():
     graph.add_node("research", run_research_agent)
     graph.add_node("risk", run_risk_agent)
     graph.add_node("synthesize", synthesize)
-
     graph.set_entry_point("extract_symbol")
     graph.add_edge("extract_symbol", "research")
     graph.add_edge("research", "risk")
@@ -108,7 +104,6 @@ pipeline = build_pipeline()
 
 
 def run_analysis(query: str, symbol: str = "") -> dict:
-    """Run the full analysis pipeline and return the complete FinState."""
     start = time.time()
     initial_state: FinState = {
         "query": query, "symbol": symbol,

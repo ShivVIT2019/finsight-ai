@@ -1,7 +1,8 @@
 """
-FinSight AI — Risk Agent
-Uses the google-genai SDK with manual function calling to compute risk metrics
-and produce a structured risk assessment.
+FinSight AI — Risk Agent (Nebius / OpenAI-compatible version)
+
+Uses the openai SDK pointed at Nebius Token Factory with manual function
+calling to compute risk metrics and produce a structured risk assessment.
 """
 
 import json
@@ -9,33 +10,49 @@ import os
 import time
 from datetime import date
 
-from google import genai
-from google.genai import types
+from openai import OpenAI
 
-from agents.mcp_tools import GEMINI_TOOL_DECLARATIONS, execute_tool
+from agents.mcp_tools import FINANCIAL_TOOLS, execute_tool
 
 
-client = genai.Client(vertexai=True, project="project-13b1a293-3e33-4184-8d9", location="us-central1")
-MODEL = "gemini-2.5-flash"
+client = OpenAI(
+    api_key=os.environ.get("NEBIUS_API_KEY", ""),
+    base_url=os.environ.get("NEBIUS_BASE_URL", "https://api.studio.nebius.ai/v1"),
+)
+MODEL = os.environ.get("NEBIUS_MODEL", "openai/gpt-oss-120b")
 
-_TOOLS = types.Tool(function_declarations=GEMINI_TOOL_DECLARATIONS)
-_CONFIG = types.GenerateContentConfig(
-    tools=[_TOOLS],
-    automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-    system_instruction=(
-        f"You are the Risk Agent in a multi-agent financial analysis system.\n"
-        f"Today's date is {date.today().isoformat()}. Use this exact date whenever "
-        f"you reference the analysis date; do not invent a date.\n"
-        "Your job:\n"
-        "1. Calculate risk metrics using calculate_risk_metrics\n"
-        "2. Optionally fetch market data using get_market_data for price context\n"
-        "3. Produce a structured risk assessment\n\n"
-        "Include: risk tier (Conservative/Moderate/Aggressive/Speculative), key risk "
-        "factors (volatility, drawdown, beta), comparison to SPY, position-sizing "
-        "guidance based on the risk score, and specific downside scenarios with "
-        "estimated loss ranges. Be quantitative — use the actual numbers from your "
-        "tool calls. 200-400 words."
-    ),
+
+def _to_openai_tools(claude_tools):
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": t["name"],
+                "description": t["description"],
+                "parameters": t["input_schema"],
+            },
+        }
+        for t in claude_tools
+    ]
+
+
+_OPENAI_TOOLS = _to_openai_tools(FINANCIAL_TOOLS)
+
+
+
+_SYSTEM_PROMPT = (
+    f"You are the Risk Agent in a multi-agent financial analysis system.\n"
+    f"Today's date is {date.today().isoformat()}. Use this exact date whenever "
+    f"you reference the analysis date; do not invent a date.\n"
+    "Your job:\n"
+    "1. Calculate risk metrics using calculate_risk_metrics\n"
+    "2. Optionally fetch market data using get_market_data for price context\n"
+    "3. Produce a structured risk assessment\n\n"
+    "Include: risk tier (Conservative/Moderate/Aggressive/Speculative), key risk "
+    "factors (volatility, drawdown, beta), comparison to SPY, position-sizing "
+    "guidance based on the risk score, and specific downside scenarios with "
+    "estimated loss ranges. Be quantitative — use the actual numbers from your "
+    "tool calls. 200-400 words."
 )
 
 
@@ -51,15 +68,16 @@ def run_risk_agent(state: dict) -> dict:
             f"{state['research_summary'][:1000]}"
         )
 
-    contents = [
-        types.Content(
-            role="user",
-            parts=[types.Part(text=(
+    messages = [
+        {"role": "system", "content": _SYSTEM_PROMPT},
+        {
+            "role": "user",
+            "content": (
                 f"Assess the risk profile of {symbol}. User query: {query}\n\n"
                 f"Use calculate_risk_metrics to get quantitative risk data, then write "
                 f"your risk assessment.{research_context}"
-            ))],
-        )
+            ),
+        },
     ]
 
     tools_called = []
@@ -68,39 +86,46 @@ def run_risk_agent(state: dict) -> dict:
 
     max_iterations = 8
     for _ in range(max_iterations):
-        response = client.models.generate_content(
-            model=MODEL, contents=contents, config=_CONFIG
+        response = client.chat.completions.create(
+            model=MODEL,
+            messages=messages,
+            tools=_OPENAI_TOOLS,
+            tool_choice="auto",
+        )
+        msg = response.choices[0].message
+        messages.append(
+            {
+                "role": "assistant",
+                "content": msg.content or "",
+                "tool_calls": [tc.model_dump() for tc in (msg.tool_calls or [])],
+            }
         )
 
-        candidate = response.candidates[0]
-        contents.append(candidate.content)
-
-        fcalls = response.function_calls or []
-        if not fcalls:
-            final_text = response.text or ""
+        tcalls = msg.tool_calls or []
+        if not tcalls:
+            final_text = msg.content or ""
             break
 
-        response_parts = []
-        for fc in fcalls:
-            args = dict(fc.args) if fc.args else {}
-            tools_called.append({"tool": fc.name, "input": args})
+        for tc in tcalls:
+            name = tc.function.name
+            args = json.loads(tc.function.arguments or "{}")
+            tools_called.append({"tool": name, "input": args})
 
-            result = execute_tool(fc.name, args)
+            result = execute_tool(name, args)
             try:
                 parsed = json.loads(result)
-                if fc.name == "calculate_risk_metrics":
+                if name == "calculate_risk_metrics":
                     risk_metrics = parsed
             except (json.JSONDecodeError, TypeError):
                 parsed = {"raw": result}
 
-            response_parts.append(
-                types.Part.from_function_response(
-                    name=fc.name,
-                    response={"result": parsed},
-                )
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": tc.id,
+                    "content": json.dumps(parsed) if isinstance(parsed, (dict, list)) else str(parsed),
+                }
             )
-
-        contents.append(types.Content(role="user", parts=response_parts))
 
     elapsed = time.time() - start
 

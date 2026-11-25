@@ -1,12 +1,14 @@
 """
-FinSight AI — Research Agent
-Uses the google-genai SDK with manual function calling to fetch market data,
-financial summaries, and peer comparisons via the shared financial tools.
+FinSight AI — Research Agent (Nebius / OpenAI-compatible version)
+
+Uses the openai SDK pointed at Nebius Token Factory with manual function calling
+to fetch market data, financial summaries, and peer comparisons via the shared
+financial tools.
 
 The loop is explicit (not automatic function calling) so the agentic tool-use
-pattern is visible: model proposes a function_call -> we execute the real
-yfinance tool -> we send the result back as a function_response -> repeat until
-the model stops requesting tools.
+pattern is visible: model proposes a tool_call -> we execute the real yfinance
+tool -> we send the result back as a tool message -> repeat until the model
+stops requesting tools.
 """
 
 import json
@@ -14,32 +16,47 @@ import os
 import time
 from datetime import date
 
-from google import genai
-from google.genai import types
+from openai import OpenAI
 
-from agents.mcp_tools import GEMINI_TOOL_DECLARATIONS, execute_tool
+from agents.mcp_tools import FINANCIAL_TOOLS, execute_tool
 
 
-client = genai.Client(vertexai=True, project="project-13b1a293-3e33-4184-8d9", location="us-central1")
-MODEL = "gemini-2.5-flash"
+client = OpenAI(
+    api_key=os.environ.get("NEBIUS_API_KEY", ""),
+    base_url=os.environ.get("NEBIUS_BASE_URL", "https://api.studio.nebius.ai/v1"),
+)
+MODEL = os.environ.get("NEBIUS_MODEL", "openai/gpt-oss-120b")
 
-_TOOLS = types.Tool(function_declarations=GEMINI_TOOL_DECLARATIONS)
-_CONFIG = types.GenerateContentConfig(
-    tools=[_TOOLS],
-    automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-    system_instruction=(
-        f"You are the Research Agent in a multi-agent financial analysis system.\n"
-        f"Today's date is {date.today().isoformat()}. Use this exact date whenever "
-        f"you reference the analysis date; do not invent a date.\n"
-        "Your job:\n"
-        "1. Fetch real-time market data using get_market_data\n"
-        "2. Pull financial summary (revenue, margins, cash flow) using get_financial_summary\n"
-        "3. Compare against sector peers using compare_peers\n"
-        "4. Synthesize everything into a structured research brief\n\n"
-        "Call all three tools before writing your analysis. Use specific numbers "
-        "from the tool results. Flag any missing data. Keep the brief data-rich, "
-        "300-500 words."
-    ),
+
+def _to_openai_tools(claude_tools):
+    """Convert Claude-format tool schemas to OpenAI-format tool schemas."""
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": t["name"],
+                "description": t["description"],
+                "parameters": t["input_schema"],
+            },
+        }
+        for t in claude_tools
+    ]
+
+
+_OPENAI_TOOLS = _to_openai_tools(FINANCIAL_TOOLS)
+
+_SYSTEM_PROMPT = (
+    f"You are the Research Agent in a multi-agent financial analysis system.\n"
+    f"Today's date is {date.today().isoformat()}. Use this exact date whenever "
+    f"you reference the analysis date; do not invent a date.\n"
+    "Your job:\n"
+    "1. Fetch real-time market data using get_market_data\n"
+    "2. Pull financial summary (revenue, margins, cash flow) using get_financial_summary\n"
+    "3. Compare against sector peers using compare_peers\n"
+    "4. Synthesize everything into a structured research brief\n\n"
+    "Call all three tools before writing your analysis. Use specific numbers "
+    "from the tool results. Flag any missing data. Keep the brief data-rich, "
+    "300-500 words."
 )
 
 
@@ -48,15 +65,16 @@ def run_research_agent(state: dict) -> dict:
     symbol = state["symbol"]
     query = state["query"]
 
-    contents = [
-        types.Content(
-            role="user",
-            parts=[types.Part(text=(
+    messages = [
+        {"role": "system", "content": _SYSTEM_PROMPT},
+        {
+            "role": "user",
+            "content": (
                 f"Analyze {symbol}. User query: {query}\n\n"
                 f"Use the available tools to gather market data, a financial summary, "
                 f"and a peer comparison for {symbol}, then write your research brief."
-            ))],
-        )
+            ),
+        },
     ]
 
     tools_called = []
@@ -67,43 +85,50 @@ def run_research_agent(state: dict) -> dict:
 
     max_iterations = 10
     for _ in range(max_iterations):
-        response = client.models.generate_content(
-            model=MODEL, contents=contents, config=_CONFIG
+        response = client.chat.completions.create(
+            model=MODEL,
+            messages=messages,
+            tools=_OPENAI_TOOLS,
+            tool_choice="auto",
+        )
+        msg = response.choices[0].message
+        messages.append(
+            {
+                "role": "assistant",
+                "content": msg.content or "",
+                "tool_calls": [tc.model_dump() for tc in (msg.tool_calls or [])],
+            }
         )
 
-        candidate = response.candidates[0]
-        contents.append(candidate.content)
-
-        fcalls = response.function_calls or []
-        if not fcalls:
-            final_text = response.text or ""
+        tcalls = msg.tool_calls or []
+        if not tcalls:
+            final_text = msg.content or ""
             break
 
-        response_parts = []
-        for fc in fcalls:
-            args = dict(fc.args) if fc.args else {}
-            tools_called.append({"tool": fc.name, "input": args})
+        for tc in tcalls:
+            name = tc.function.name
+            args = json.loads(tc.function.arguments or "{}")
+            tools_called.append({"tool": name, "input": args})
 
-            result = execute_tool(fc.name, args)
+            result = execute_tool(name, args)
             try:
                 parsed = json.loads(result)
-                if fc.name == "get_market_data":
+                if name == "get_market_data":
                     market_data = parsed
-                elif fc.name == "get_financial_summary":
+                elif name == "get_financial_summary":
                     financial_summary = parsed
-                elif fc.name == "compare_peers":
+                elif name == "compare_peers":
                     peer_comparison = parsed
             except (json.JSONDecodeError, TypeError):
                 parsed = {"raw": result}
 
-            response_parts.append(
-                types.Part.from_function_response(
-                    name=fc.name,
-                    response={"result": parsed},
-                )
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": tc.id,
+                    "content": json.dumps(parsed) if isinstance(parsed, (dict, list)) else str(parsed),
+                }
             )
-
-        contents.append(types.Content(role="user", parts=response_parts))
 
     elapsed = time.time() - start
 
