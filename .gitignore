@@ -8,3 +8,4 @@ data/chroma_db/
 .bak-vertex/
 venv-broken/
 .bak-vertex-to-apikey/
+.bak/

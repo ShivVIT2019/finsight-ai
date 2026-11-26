@@ -421,7 +421,7 @@ with st.sidebar:
             "1. **Research Agent** pulls market data, financials, peers\n"
             "2. **Risk Agent** computes volatility, Sharpe, drawdown, beta\n"
             "3. **Synthesis** combines both into an investment brief\n\n"
-            "Tools are called via a Gemini function-calling loop and are also "
+            "Tools are called via a Nebius function-calling loop and are also "
             "exposed over MCP."
         )
 
@@ -463,7 +463,7 @@ if st.session_state.result is None:
             st.markdown("##### 🔍 Research Agent")
             st.caption(
                 "Pulls live market data, financial statements, and peer comparisons "
-                "for the target ticker via the Gemini function-calling loop."
+                "for the target ticker via the Nebius function-calling loop."
             )
     with c2:
         with st.container(border=True):
