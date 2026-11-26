@@ -28,12 +28,13 @@ flowchart TD
  Q["User Query<br/>(natural language)"] --> O["LangGraph Orchestrator<br/>(State Machine + Routing)"]
  O --> R["Research Agent<br/>market data, financials, peers"]
  O --> K["Risk Agent<br/>risk metrics, scorer"]
- R -->|"Nebius function-calling loop<br/>openai/gpt-oss-120b"| T1[(yfinance tools<br/>via MCP)]
- K -->|"Nebius function-calling loop"| T2[(yfinance tools<br/>via MCP)]
+ R -->|"Nebius function-calling loop<br/>openai/gpt-oss-120b"| T1[(Shared yfinance tool impls)]
+ K -->|"Nebius function-calling loop"| T2[(Shared yfinance tool impls)]
  T1 --> S[["Typed Shared State<br/>FinState"]]
  T2 --> S
  S --> SY["Synthesis Node<br/>(final LLM pass)"]
  SY --> OUT["Investment Brief"]
+ T1 -.->|"same schemas re-exposed"| MCP["FastMCP Server<br/>for external MCP clients"]
 ```
 
 - **LLM Backbone**: Nebius Token Factory (OpenAI-compatible) running `openai/gpt-oss-120b`.
