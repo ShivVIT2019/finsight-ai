@@ -3,13 +3,14 @@ title: FinSight AI
 emoji: 📈
 colorFrom: indigo
 colorTo: purple
-sdk: streamlit
-sdk_version: 1.39.0
+sdk: gradio
+sdk_version: 6.32.0
 python_version: "3.11"
-app_file: dashboard/app.py
+app_file: app.py
 pinned: false
 license: mit
 ---
+
 
 # FinSight AI — Multi-Agent Financial Intelligence
 

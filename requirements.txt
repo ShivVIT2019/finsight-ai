@@ -10,3 +10,4 @@ streamlit>=1.30.0
 streamlit-searchbox>=0.1.0
 plotly>=5.20.0
 requests>=2.32.0
+gradio>=6.0.0
