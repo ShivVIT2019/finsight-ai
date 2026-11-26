@@ -42,7 +42,7 @@ User Query (natural language)
 │ • peers │ │ │
 └──────┬───────┘ └──────┬───────┘
 │ │
-│ Nebius / Llama function-calling loop
+│ Nebius function-calling loop (openai/gpt-oss-120b)
 │ (tools also exposed via MCP server)
 ▼ ▼
 Typed Shared State (FinState)
@@ -64,9 +64,10 @@ Synthesis → Investment Brief
 | LLM Backbone | **Nebius Token Factory** (`openai/gpt-oss-120b`) | Research, risk narratives, synthesis |
 | Tool Protocol | **MCP (FastMCP)** | Financial tools exposed over Model Context Protocol |
 | Market Data | **yfinance** | Real-time prices, fundamentals, financials |
-| Backend API | **FastAPI** (local) / **Streamlit inline** (HF Spaces) | Pipeline serving |
+| UI (deployed) | **Gradio** (`app.py`) | HF Spaces one-container frontend |
+| UI (local alt) | **Streamlit** (`dashboard/app.py`) | Local dashboard, optional FastAPI backend |
 | Risk Analytics | **NumPy / Pandas** | Volatility, Sharpe ratio, drawdown, beta |
-| Deployment | **Hugging Face Spaces** (Streamlit SDK) | One-container live demo |
+| Deployment | **Hugging Face Spaces** (Gradio SDK, ZeroGPU free tier) | Live demo |
 
 ---
 
@@ -91,16 +92,23 @@ pip install -r requirements.txt
 export NEBIUS_API_KEY="your-key-here"   # never commit this
 ```
 
-### Run Locally — Two Modes
+### Run Locally
 
-**Mode A: Inline (recommended, matches HF Spaces)**
+**Primary — Gradio (matches HF Spaces deployment):**
+
+```bash
+python app.py
+# opens at http://127.0.0.1:7860
+```
+
+**Alternative — Streamlit dashboard (inline mode):**
 
 ```bash
 FINSIGHT_INLINE=1 streamlit run dashboard/app.py
 # opens at http://localhost:8501
 ```
 
-**Mode B: FastAPI backend + Streamlit frontend**
+**Alternative — Streamlit + FastAPI backend (two terminals):**
 
 ```bash
 # terminal 1
@@ -110,7 +118,7 @@ uvicorn api.main:app --reload --port 8000
 FINSIGHT_API_URL=http://localhost:8000 streamlit run dashboard/app.py
 ```
 
-### API Endpoints (Mode B only)
+### API Endpoints (FastAPI mode only)
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -129,6 +137,7 @@ curl -X POST http://localhost:8000/analyze \
 
 ## Project Structure
 finsight-ai/
+├── app.py # Gradio UI (HF Spaces entry point)
 ├── agents/
 │ ├── research_agent.py # Nebius function-calling loop: market data, financials, peers
 │ ├── risk_agent.py # Nebius function-calling loop: risk metrics + assessment
@@ -139,10 +148,11 @@ finsight-ai/
 ├── mcp_server/
 │ └── server.py # FastMCP server exposing the financial tools over MCP
 ├── api/
-│ └── main.py # FastAPI endpoints (local Mode B only)
+│ └── main.py # FastAPI endpoints (optional local backend)
 ├── dashboard/
-│ └── app.py # Streamlit UI — dual-mode (inline + HTTP backend)
+│ └── app.py # Streamlit UI (local alternative)
 ├── requirements.txt
+├── MIGRATION.md # Honest journal of the Gemini → Nebius / HF migration
 └── README.md
 
 ---
@@ -163,7 +173,7 @@ finsight-ai/
 
 - **v1 (Sept 2026)**: Multi-agent LangGraph pipeline with Research + Risk agents on Gemini 2.5 Flash; FastAPI backend + Streamlit dashboard deployed to Google Cloud Run.
 - **v2 (Oct 2026)**: Migrated Gemini auth from AI Studio API key to Vertex AI service-account (ADC) to remove the free-tier 20-requests/day cap.
-- **v3 (Nov 2026)**: Full migration from Gemini/Vertex to **Nebius Token Factory** (OpenAI-compatible, `openai/gpt-oss-120b`). Redeployed to **Hugging Face Spaces** (Streamlit SDK, inline mode) replacing the Cloud Run demo. Pipeline unchanged; only the LLM client and auth layer swapped.
+- **v3 (Nov 2026)**: Full migration from Gemini/Vertex to **Nebius Token Factory** (OpenAI-compatible, `openai/gpt-oss-120b`). Dashboard rewritten as a **Gradio app** and redeployed to **Hugging Face Spaces** (Gradio SDK, ZeroGPU free tier) replacing the Cloud Run demo. Pipeline, agents and tools unchanged; only the LLM client, UI framework and deployment host swapped.
 
 ---
 
