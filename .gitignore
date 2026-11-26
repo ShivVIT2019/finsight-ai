@@ -6,3 +6,5 @@ data/chroma_db/
 .DS_Store
 .bak/
 .bak-vertex/
+venv-broken/
+.bak-vertex-to-apikey/

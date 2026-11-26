@@ -311,7 +311,14 @@ if "query" not in st.session_state:
 def check_backend():
     """Return (is_healthy, message)."""
     try:
-        r = requests.get(f"{API_URL}/", timeout=8)
+        if os.environ.get("FINSIGHT_INLINE", "0") == "1":
+            class _InlineOk:
+                status_code = 200
+                def json(self):
+                    return {"message": "FinSight AI (inline mode) is running."}
+            r = _InlineOk()
+        else:
+            r = requests.get(f"{API_URL}/", timeout=8)
         if r.status_code == 200:
             return True, "Connected"
         return False, f"HTTP {r.status_code}"
@@ -320,7 +327,14 @@ def check_backend():
 
 
 def run_analysis(query: str, symbol: str):
-    """Call the API. Returns (result_dict, error_message)."""
+    """Call the API or run the pipeline inline. Returns (result_dict, error_message)."""
+    if os.environ.get("FINSIGHT_INLINE", "0") == "1":
+        try:
+            from graph.pipeline import run_analysis as _pipeline_run
+            result = _pipeline_run(query=query, symbol=symbol)
+            return result, None
+        except Exception as e:
+            return None, f"Pipeline error: {e}"
     try:
         resp = requests.post(
             f"{API_URL}/analyze",
@@ -331,10 +345,8 @@ def run_analysis(query: str, symbol: str):
         return None, f"Timed out after {REQUEST_TIMEOUT}s. Try again."
     except requests.RequestException as e:
         return None, f"Failed to reach the API: {e}"
-
     if resp.status_code != 200:
         return None, f"API returned {resp.status_code}: {resp.text[:300]}"
-
     try:
         return resp.json(), None
     except ValueError:
