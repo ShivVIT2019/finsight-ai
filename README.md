@@ -23,32 +23,18 @@ Built as a portfolio project demonstrating **agentic AI architecture, tool-use o
 ---
 
 ## Architecture
-User Query (natural language)
-│
-▼
-┌─────────────────────────────┐
-│ LangGraph Orchestrator │
-│ (State Machine + Routing) │
-└──────┬──────────────┬───────┘
-│ │
-▼ ▼
-┌──────────────┐ ┌──────────────┐
-│ Research │ │ Risk │
-│ Agent │ │ Agent │
-│ Tools: │ │ Tools: │
-│ • market │ │ • risk calc │
-│ data │ │ • scorer │
-│ • financials│ │ │
-│ • peers │ │ │
-└──────┬───────┘ └──────┬───────┘
-│ │
-│ Nebius function-calling loop (openai/gpt-oss-120b)
-│ (tools also exposed via MCP server)
-▼ ▼
-Typed Shared State (FinState)
-│
-▼
-Synthesis → Investment Brief
+```mermaid
+flowchart TD
+ Q["User Query<br/>(natural language)"] --> O["LangGraph Orchestrator<br/>(State Machine + Routing)"]
+ O --> R["Research Agent<br/>market data, financials, peers"]
+ O --> K["Risk Agent<br/>risk metrics, scorer"]
+ R -->|"Nebius function-calling loop<br/>openai/gpt-oss-120b"| T1[(yfinance tools<br/>via MCP)]
+ K -->|"Nebius function-calling loop"| T2[(yfinance tools<br/>via MCP)]
+ T1 --> S[["Typed Shared State<br/>FinState"]]
+ T2 --> S
+ S --> SY["Synthesis Node<br/>(final LLM pass)"]
+ SY --> OUT["Investment Brief"]
+```
 
 - **LLM Backbone**: Nebius Token Factory (OpenAI-compatible) running `openai/gpt-oss-120b`.
 - **Agents**: Each agent drives its own function-calling loop against real `yfinance` tools; the agent loop is visible and structured tool outputs are captured into typed state.
