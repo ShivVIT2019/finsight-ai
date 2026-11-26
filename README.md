@@ -167,6 +167,12 @@ finsight-ai/
 
 ---
 
+## Migration Journal
+
+For the full story of how FinSight moved from Gemini/Cloud Run to Nebius/HF Spaces — commands, mistakes, and lessons — see [`MIGRATION.md`](MIGRATION.md).
+
+---
+
 ## Author
 
 **Sivasai Atchyut Akella**
