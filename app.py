@@ -5,6 +5,12 @@ Deploys to Hugging Face Spaces (Gradio SDK, free CPU/ZeroGPU tier).
 """
 import os
 import gradio as gr
+
+try:
+    import spaces  # HF ZeroGPU runtime
+    _HAS_SPACES = True
+except ImportError:
+    _HAS_SPACES = False
 from graph.pipeline import run_analysis
 
 
@@ -25,6 +31,7 @@ def _fmt(v, kind="num"):
     return str(v)
 
 
+@(spaces.GPU(duration=60) if _HAS_SPACES else lambda f: f)
 def analyze(symbol: str, question: str):
     if not symbol or not symbol.strip():
         return "⚠️ Enter a ticker symbol.", "", "", "", "", ""
