@@ -43,6 +43,124 @@ flowchart TD
 
 ---
 
+
+---
+
+## Tools layer
+
+Both agents use the same four tool functions, which hit Yahoo Finance through `yfinance`:
+
+| Tool | What it returns |
+|---|---|
+| `get_market_data(ticker)` | Current price, volume, day high/low, 52-week range |
+| `get_financial_summary(ticker)` | Revenue, net income, P/E, market cap, EPS |
+| `peer_compare(ticker)` | Peer tickers in the same sector + their key metrics |
+| `calculate_risk_metrics(ticker)` | Beta, volatility, Sharpe ratio, drawdown |
+
+These same four functions are also re-exposed as an **MCP server** via FastMCP, so external clients can call them too.
+```
+      +-----------------------------------------+
+      |           THE 4 TOOLS                   |
+      |  (plain Python functions, yfinance)     |
+      +--------------------+--------------------+
+                           |
+             +-------------+-------------+
+             |                           |
+             v                           v
+     +---------------+           +----------------+
+     |  WAY 1:       |           |  WAY 2:        |
+     |  Called       |           |  Wrapped by    |
+     |  DIRECTLY by  |           |  FastMCP       |
+     |  Research +   |           |  server        |
+     |  Risk Agents  |           |                |
+     |  inside the   |           |  Exposed over  |
+     |  LangGraph    |           |  MCP protocol  |
+     |  pipeline     |           |  to external   |
+     |               |           |  clients       |
+     +---------------+           +----------------+
+```
+
+**Key point:** the agents in the LangGraph pipeline never go through FastMCP. They call the Python functions directly. FastMCP is a **side door** that lets *outside* MCP clients use the same tools.
+
+---
+
+## Using FinSight Tools from Your Own MCP Client
+
+### What is MCP / FastMCP?
+
+- **MCP (Model Context Protocol)** is an open standard from Anthropic for letting LLM clients discover and call tools exposed by a server. Think of it as "an API designed for LLMs instead of humans."
+- **FastMCP** is a Python library that makes it trivial to build an MCP server. You decorate your Python functions and they become callable over MCP.
+
+FinSight's `mcp_server/server.py` uses FastMCP to expose the 4 tools above.
+
+### How outsiders actually use it
+```
+OUTSIDER WORLD FINSIGHT WORLD
+
++-----------------+ +---------------------+
+| Claude Desktop | | FastMCP server |
+| (or Cursor, or | --- MCP ---> | (localhost or |
+| another MCP | protocol | hosted URL) |
+| client) | | |
+| | <- results - | Exposes: |
++-----------------+ | * get_market_data |
+| * get_financial_.. |
+| * peer_compare |
+| * calculate_risk.. |
++----------+----------+
+|
+v
+yfinance ->
+Yahoo Finance
+```
+
+The outside client **never touches** the LangGraph pipeline, the Research Agent, the Risk Agent, the Nebius LLM, or the Gradio UI. It only uses the 4 tools as building blocks for its own purpose.
+
+Example: a Claude Desktop user could ask *"Give me price, P/E, and a risk flag for NVDA, TSLA, AAPL, MSFT, AMZN as a table"* — Claude's own LLM plans the calls, hits the 4 tools via MCP, and assembles the table. Completely different output format from a FinSight brief, same tools underneath.
+
+### Two ways to connect
+
+**Way 1 - Run the MCP server locally (works today)**
+
+```bash
+git clone https://github.com/ShivVIT2019/finsight-ai
+cd finsight-ai
+pip install -r requirements.txt
+python mcp_server/server.py
+```
+
+The server starts on `http://localhost:8000`. Then add to your Claude Desktop config:
+
+```json
+{
+  "mcpServers": {
+    "finsight": {
+      "url": "http://localhost:8000"
+    }
+  }
+}
+```
+
+Restart Claude Desktop. The 4 tools appear automatically.
+
+**Way 2 - Connect to a hosted MCP server (future)**
+
+If the FastMCP server is deployed publicly (e.g., on a VPS, Railway, Render, or Hugging Face Spaces), outsiders skip the clone step entirely and just point their client at the public URL:
+
+```json
+{
+  "mcpServers": {
+    "finsight": {
+      "url": "https://<hosted-url>"
+    }
+  }
+}
+```
+
+Currently only Way 1 is live.
+
+---
+
 ## Tech Stack
 
 | Component | Technology | Purpose |
