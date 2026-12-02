@@ -123,26 +123,27 @@ curl -X POST http://localhost:8000/analyze \
 ---
 
 ## Project Structure
-finsight-ai/
-├── app.py # Gradio UI (HF Spaces entry point)
-├── agents/
-│ ├── research_agent.py # Nebius function-calling loop: market data, financials, peers
-│ ├── risk_agent.py # Nebius function-calling loop: risk metrics + assessment
-│ └── mcp_tools.py # Tool schemas + real yfinance implementations (shared)
-├── graph/
-│ ├── state.py # Typed shared state schema (FinState) with reducer
-│ └── pipeline.py # LangGraph definition + orchestration + synthesis
-├── mcp_server/
-│ └── server.py # FastMCP server exposing the financial tools over MCP
-├── api/
-│ └── main.py # FastAPI endpoints (optional local backend)
-├── dashboard/
-│ └── app.py # Streamlit UI (local alternative)
-├── requirements.txt
-├── MIGRATION.md # Honest journal of the Gemini → Nebius / HF migration
-└── README.md
 
----
+```
+finsight-ai/
++-- app.py                 # Gradio UI (HF Spaces entry point)
++-- agents/
+|   +-- research_agent.py  # Nebius function-calling loop: market data, financials, peers
+|   +-- risk_agent.py      # Nebius function-calling loop: risk metrics + assessment
+|   +-- mcp_tools.py       # Tool schemas + real yfinance implementations (shared)
++-- graph/
+|   +-- state.py           # Typed shared state schema (FinState) with reducer
+|   +-- pipeline.py        # LangGraph definition + orchestration + synthesis
++-- mcp_server/
+|   +-- server.py          # FastMCP server exposing the financial tools over MCP
++-- api/
+|   +-- main.py            # FastAPI endpoints (optional local backend)
++-- dashboard/
+|   +-- app.py             # Streamlit UI (local alternative)
++-- requirements.txt
++-- MIGRATION.md           # Honest journal of the Gemini -> Nebius / HF migration
++-- README.md
+```
 
 ## Risk Metrics Explained
 
