@@ -59,25 +59,22 @@ Both agents use the same four tool functions, which hit Yahoo Finance through `y
 
 These same four functions are also re-exposed as an **MCP server** via FastMCP, so external clients can call them too.
 ```
-      +-----------------------------------------+
-      |           THE 4 TOOLS                   |
-      |  (plain Python functions, yfinance)     |
-      +--------------------+--------------------+
-                           |
-             +-------------+-------------+
-             |                           |
-             v                           v
-     +---------------+           +----------------+
-     |  WAY 1:       |           |  WAY 2:        |
-     |  Called       |           |  Wrapped by    |
-     |  DIRECTLY by  |           |  FastMCP       |
-     |  Research +   |           |  server        |
-     |  Risk Agents  |           |                |
-     |  inside the   |           |  Exposed over  |
-     |  LangGraph    |           |  MCP protocol  |
-     |  pipeline     |           |  to external   |
-     |               |           |  clients       |
-     +---------------+           +----------------+
+       THE 4 TOOLS
+  (plain Python functions,
+   backed by yfinance)
+          |
+    +-----+-----+
+    |           |
+    v           v
+ WAY 1       WAY 2
+ Called      Wrapped by
+ directly    FastMCP server,
+ by the      exposed over
+ Research    MCP protocol
+ + Risk      to external
+ Agents      clients
+ (inside     (Claude Desktop,
+ LangGraph)  Cursor, etc.)
 ```
 
 **Key point:** the agents in the LangGraph pipeline never go through FastMCP. They call the Python functions directly. FastMCP is a **side door** that lets *outside* MCP clients use the same tools.
@@ -95,23 +92,25 @@ FinSight's `mcp_server/server.py` uses FastMCP to expose the 4 tools above.
 
 ### How outsiders actually use it
 ```
-OUTSIDER WORLD FINSIGHT WORLD
-
-+-----------------+ +---------------------+
-| Claude Desktop | | FastMCP server |
-| (or Cursor, or | --- MCP ---> | (localhost or |
-| another MCP | protocol | hosted URL) |
-| client) | | |
-| | <- results - | Exposes: |
-+-----------------+ | * get_market_data |
-| * get_financial_.. |
-| * peer_compare |
-| * calculate_risk.. |
-+----------+----------+
-|
-v
-yfinance ->
-Yahoo Finance
+  Claude Desktop
+  (or Cursor, or
+   any MCP client)
+        |
+        | MCP protocol
+        v
+  FastMCP server
+  (localhost:8000
+   or hosted URL)
+        |
+        v
+  4 tools exposed:
+   * get_market_data
+   * get_financial_summary
+   * peer_compare
+   * calculate_risk_metrics
+        |
+        v
+  yfinance -> Yahoo Finance
 ```
 
 The outside client **never touches** the LangGraph pipeline, the Research Agent, the Risk Agent, the Nebius LLM, or the Gradio UI. It only uses the 4 tools as building blocks for its own purpose.
