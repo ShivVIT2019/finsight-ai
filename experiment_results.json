@@ -1,0 +1,193 @@
+{
+  "inputs": [
+    "AAPL",
+    "NVDA",
+    "MSFT",
+    "GOOGL",
+    "META",
+    "TSLA",
+    "AMZN",
+    "AMD",
+    "CRWD",
+    "ROKU",
+    "Apple",
+    "Tesla",
+    "Microsoft",
+    "TSM",
+    "BABA",
+    "SPY",
+    "QQQ",
+    "BTC-USD",
+    "Aple",
+    "VSEC"
+  ],
+  "results": [
+    {
+      "ticker": "AAPL",
+      "cost_usd": 0.000232,
+      "tool_calls": 4,
+      "escalations": 0,
+      "latency_s": 5.41,
+      "steps": 4
+    },
+    {
+      "ticker": "NVDA",
+      "cost_usd": 0.000193,
+      "tool_calls": 4,
+      "escalations": 0,
+      "latency_s": 2.83,
+      "steps": 4
+    },
+    {
+      "ticker": "MSFT",
+      "cost_usd": 0.000193,
+      "tool_calls": 4,
+      "escalations": 0,
+      "latency_s": 2.89,
+      "steps": 4
+    },
+    {
+      "ticker": "GOOGL",
+      "cost_usd": 0.000275,
+      "tool_calls": 4,
+      "escalations": 1,
+      "latency_s": 3.49,
+      "steps": 6
+    },
+    {
+      "ticker": "META",
+      "cost_usd": 0.000273,
+      "tool_calls": 4,
+      "escalations": 1,
+      "latency_s": 3.76,
+      "steps": 6
+    },
+    {
+      "ticker": "TSLA",
+      "cost_usd": 0.000276,
+      "tool_calls": 4,
+      "escalations": 1,
+      "latency_s": 3.7,
+      "steps": 6
+    },
+    {
+      "ticker": "AMZN",
+      "cost_usd": 0.000274,
+      "tool_calls": 4,
+      "escalations": 1,
+      "latency_s": 3.93,
+      "steps": 6
+    },
+    {
+      "ticker": "AMD",
+      "cost_usd": 0.000272,
+      "tool_calls": 4,
+      "escalations": 1,
+      "latency_s": 3.58,
+      "steps": 6
+    },
+    {
+      "ticker": "CRWD",
+      "cost_usd": 0.000258,
+      "tool_calls": 4,
+      "escalations": 1,
+      "latency_s": 3.09,
+      "steps": 6
+    },
+    {
+      "ticker": "ROKU",
+      "cost_usd": 0.000269,
+      "tool_calls": 4,
+      "escalations": 1,
+      "latency_s": 3.39,
+      "steps": 6
+    },
+    {
+      "ticker": "Apple",
+      "cost_usd": 0.000234,
+      "tool_calls": 4,
+      "escalations": 0,
+      "latency_s": 3.05,
+      "steps": 5
+    },
+    {
+      "ticker": "Tesla",
+      "cost_usd": 0.000837,
+      "tool_calls": 5,
+      "escalations": 13,
+      "latency_s": 10.81,
+      "steps": 18
+    },
+    {
+      "ticker": "Microsoft",
+      "cost_usd": 0.000234,
+      "tool_calls": 4,
+      "escalations": 0,
+      "latency_s": 2.95,
+      "steps": 5
+    },
+    {
+      "ticker": "TSM",
+      "cost_usd": 0.000274,
+      "tool_calls": 4,
+      "escalations": 1,
+      "latency_s": 3.51,
+      "steps": 6
+    },
+    {
+      "ticker": "BABA",
+      "cost_usd": 0.000274,
+      "tool_calls": 4,
+      "escalations": 1,
+      "latency_s": 3.67,
+      "steps": 6
+    },
+    {
+      "ticker": "SPY",
+      "cost_usd": 4.5e-05,
+      "tool_calls": 0,
+      "escalations": 0,
+      "latency_s": 0.51,
+      "steps": 1
+    },
+    {
+      "ticker": "QQQ",
+      "cost_usd": 4.5e-05,
+      "tool_calls": 0,
+      "escalations": 0,
+      "latency_s": 0.45,
+      "steps": 1
+    },
+    {
+      "ticker": "BTC-USD",
+      "cost_usd": 4.5e-05,
+      "tool_calls": 0,
+      "escalations": 0,
+      "latency_s": 0.42,
+      "steps": 1
+    },
+    {
+      "ticker": "Aple",
+      "cost_usd": 0.000235,
+      "tool_calls": 4,
+      "escalations": 0,
+      "latency_s": 2.83,
+      "steps": 5
+    },
+    {
+      "ticker": "VSEC",
+      "cost_usd": 0.000274,
+      "tool_calls": 4,
+      "escalations": 1,
+      "latency_s": 3.49,
+      "steps": 6
+    }
+  ],
+  "summary": {
+    "fit_rate": 45.0,
+    "escalation_rate": 55.0,
+    "median_latency_s": 3.4400000000000004,
+    "mean_cost_usd": 0.0002506,
+    "total_cost_usd": 0.005012
+  }
+}
